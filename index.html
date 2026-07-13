@@ -51,9 +51,10 @@
         </button>
         <button class="tool-btn" id="toolBucket" title="Balde de tinta (B)" data-tool="bucket">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 9h16l-1.5 10a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7L4 9z"></path>
-            <path d="M4 9l1.5-4h13L20 9"></path>
-            <path d="M12 13v4"></path>
+            <path d="m19 11-8-8-8.5 8.5a5.5 5.5 0 0 0 7.78 7.78L19 11Z"/>
+            <path d="m5 2 5 5"/>
+            <path d="M2 13h15"/>
+            <path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.7 2-4 .3 1.3 2 2.4 2 4Z"/>
           </svg>
         </button>
         <button class="tool-btn" id="toolEraser" title="Borracha (E)" data-tool="eraser">
@@ -111,6 +112,7 @@
     <div class="editor-main">
       <div class="canvas-container">
         <canvas id="designCanvas" width="2000" height="900" aria-label="Área de arte da caneca"></canvas>
+        <div id="canvasDropOverlay" class="canvas-drop-overlay" hidden></div>
       </div>
 
       <aside class="right-panel">

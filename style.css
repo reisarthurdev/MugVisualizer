@@ -228,6 +228,34 @@ main {
   box-shadow: 0 10px 30px var(--shadow);
   border: 1px solid var(--border);
   aspect-ratio: 20 / 9;
+  transition: border-color .15s ease;
+}
+.canvas-container.is-dragover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.canvas-drop-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 3px dashed var(--accent);
+  border-radius: var(--radius);
+  pointer-events: none;
+  color: var(--accent);
+  font-size: .95rem;
+  font-weight: 600;
+  z-index: 20;
+}
+/* fallback pra browsers sem color-mix */
+@supports not (background: color-mix(in srgb, red 50%, blue)) {
+  .canvas-container.is-dragover { border-color: var(--accent); }
+  .canvas-drop-overlay { background: rgba(225, 19, 31, 0.10); border-color: var(--accent); }
 }
 
 #designCanvas {

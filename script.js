@@ -258,7 +258,11 @@
     var selected = getSelectedLayer();
     if (selected) {
       var g = getLayerGeometry(selected);
+      /* Quatro cantos — todos redimensionam (escala a partir do centro) */
+      if (dist(px, py, g.tl.x, g.tl.y) <= HANDLE_HIT_R) return { type: "scale", layer: selected };
+      if (dist(px, py, g.tr.x, g.tr.y) <= HANDLE_HIT_R) return { type: "scale", layer: selected };
       if (dist(px, py, g.br.x, g.br.y) <= HANDLE_HIT_R) return { type: "scale", layer: selected };
+      if (dist(px, py, g.bl.x, g.bl.y) <= HANDLE_HIT_R) return { type: "scale", layer: selected };
       if (dist(px, py, g.rotateHandle.x, g.rotateHandle.y) <= HANDLE_HIT_R) return { type: "rotate", layer: selected };
       if (pointInLayer(px, py, selected)) return { type: "move", layer: selected };
     }
@@ -284,19 +288,21 @@
     ctx.restore();
   }
 
-  function drawHandleBase(pt) {
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, HANDLE_DRAW_R, 0, Math.PI * 2);
+  /* Quadradinho branco com borda colorida — igual ao Photoshop */
+  function drawCornerSquare(pt) {
+    var s = 22; /* metade do lado do quadrado, em pixels do canvas */
     ctx.fillStyle = "#ffffff";
-    ctx.fill();
+    ctx.fillRect(pt.x - s, pt.y - s, s * 2, s * 2);
     ctx.lineWidth = 3;
     ctx.strokeStyle = ACCENT;
-    ctx.stroke();
+    ctx.strokeRect(pt.x - s, pt.y - s, s * 2, s * 2);
   }
 
   function drawGizmo(layer) {
     var g = getLayerGeometry(layer);
     ctx.save();
+
+    /* Borda tracejada */
     ctx.strokeStyle = ACCENT;
     ctx.lineWidth = 4;
     ctx.setLineDash([16, 12]);
@@ -309,27 +315,20 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
+    /* Linha até a alça de rotação */
     var topMid = { x: (g.tl.x + g.tr.x) / 2, y: (g.tl.y + g.tr.y) / 2 };
     ctx.beginPath();
     ctx.moveTo(topMid.x, topMid.y);
     ctx.lineTo(g.rotateHandle.x, g.rotateHandle.y);
     ctx.stroke();
 
-    drawHandleBase(g.br);
-    ctx.beginPath();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 3;
-    ctx.moveTo(g.br.x - 11, g.br.y + 11);
-    ctx.lineTo(g.br.x + 11, g.br.y - 11);
-    ctx.moveTo(g.br.x + 4, g.br.y - 11);
-    ctx.lineTo(g.br.x + 11, g.br.y - 11);
-    ctx.lineTo(g.br.x + 11, g.br.y - 4);
-    ctx.moveTo(g.br.x - 4, g.br.y + 11);
-    ctx.lineTo(g.br.x - 11, g.br.y + 11);
-    ctx.lineTo(g.br.x - 11, g.br.y + 4);
-    ctx.stroke();
+    /* Quatro quadradinhos de redimensionamento */
+    drawCornerSquare(g.tl);
+    drawCornerSquare(g.tr);
+    drawCornerSquare(g.br);
+    drawCornerSquare(g.bl);
 
+    /* Alça de rotação — círculo com seta circular */
     drawHandleBase(g.rotateHandle);
     ctx.beginPath();
     ctx.arc(g.rotateHandle.x, g.rotateHandle.y, 11, 0.3 * Math.PI, 1.7 * Math.PI);
@@ -343,6 +342,7 @@
     ctx.moveTo(ax, ay);
     ctx.lineTo(ax - 2, ay - 8);
     ctx.stroke();
+
     ctx.restore();
   }
 
@@ -1111,6 +1111,65 @@
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
   });
 
+  /* ---------------------------------------------------------
+     Drag-and-drop global no canvas
+     Aceita imagens arrastadas de qualquer lugar (explorador de
+     arquivos, browser, etc.) e as adiciona como nova camada.
+     --------------------------------------------------------- */
+  var canvasContainer = canvas.parentElement;
+  var canvasDropOverlay = document.getElementById("canvasDropOverlay");
+  var dragCounter = 0; /* contador pra ignorar dragenter/dragleave de filhos */
+
+  function hasImageFiles(e) {
+    if (!e.dataTransfer) return false;
+    var types = e.dataTransfer.types;
+    for (var i = 0; i < types.length; i++) {
+      if (types[i] === "Files") return true;
+    }
+    return false;
+  }
+
+  document.addEventListener("dragenter", function (e) {
+    if (!hasImageFiles(e)) return;
+    e.preventDefault();
+    dragCounter++;
+    if (dragCounter === 1) {
+      canvasContainer.classList.add("is-dragover");
+      canvasDropOverlay.hidden = false;
+    }
+  });
+
+  document.addEventListener("dragover", function (e) {
+    if (!hasImageFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  });
+
+  document.addEventListener("dragleave", function (e) {
+    if (!hasImageFiles(e)) return;
+    dragCounter--;
+    if (dragCounter <= 0) {
+      dragCounter = 0;
+      canvasContainer.classList.remove("is-dragover");
+      canvasDropOverlay.hidden = true;
+    }
+  });
+
+  document.addEventListener("drop", function (e) {
+    e.preventDefault();
+    dragCounter = 0;
+    canvasContainer.classList.remove("is-dragover");
+    canvasDropOverlay.hidden = true;
+    if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    /* Só processa se for imagem — ignora drops de texto, links, etc. */
+    handleFiles(e.dataTransfer.files);
+    /* Muda pra aba Camadas pra o usuário ver a nova camada aparecer */
+    var layersBtn = document.querySelector(".tab-btn[data-tab='layers']");
+    if (layersBtn && !layersBtn.classList.contains("is-active")) layersBtn.click();
+    /* Garante ferramenta Mover ativa pra poder ajustar o elemento recém-adicionado */
+    selectTool("move");
+  });
+
   /* ===========================================================
      VISUALIZADOR 3D — Three.js
      A proporção do cilindro é derivada da proporção real do
@@ -1293,22 +1352,39 @@
     inner.position.y = bodyHeight / 2 - 0.012;
     mugGroup.add(inner);
 
-    /* alça — anel (torus) esticado verticalmente, pra ficar oval
-       (mais alta que larga) em vez de um círculo perfeito, igual à
-       referência. Presa no eixo +X (theta = 90°), igual ao vão em
-       branco. Parte do anel fica "dentro" do corpo (escondida) e a
-       outra parte sobra pra fora. */
-    var handleRingRadius = bodyRadius * 0.58;
-    var handleTubeRadius = bodyRadius * 0.155;
-    var handleStretchY = 1.3; // >1 = oval, mais alta que larga
-    var handleCenterX = bodyRadius + handleRingRadius * 0.38;
-    var handleCenterY = bodyHeight * 0.08; // levemente acima do centro
+    /* ----- Alça — semi-elipse analítica amostrada -------------------------
+       Em vez de subclassear THREE.Curve (problemático no r128 que usa ES6
+       classes), amostramos a semi-elipse diretamente em N pontos e passamos
+       ao CatmullRomCurve3. Com pontos suficientemente próximos, a tangente
+       nas extremidades fica quasi-horizontal automaticamente, o que faz a
+       alça sair e entrar suavemente na superfície da caneca.
 
-    var handleGeom = new THREE.TorusGeometry(handleRingRadius, handleTubeRadius, 20, 60);
+           x(t) = cx + aX * cos(PI/2 - t*PI)   → vai de cx a cx+aX e volta
+           y(t) = aY * sin(PI/2 - t*PI)          → vai de +aY a 0 a -aY
+
+       aY : meia-altura da alça  (raio vertical da elipse)
+       aX : alcance horizontal   (raio horizontal — levemente menor que aY
+                                  pra ficar oval como na referência)
+    --------------------------------------------------------------------- */
+    var aY    = bodyHeight * 0.34;   /* meia-altura: total ~68% do corpo */
+    var aX    = aY * 0.95;           /* quase circular, levemente oval  */
+    var cx    = bodyRadius;
+    var tubeR = bodyRadius * 0.14;   /* tubo mais grosso como na referência */
+
+    var handlePoints = [];
+    var N = 60;
+    for (var k = 0; k <= N; k++) {
+      var t     = k / N;
+      var angle = Math.PI / 2 - t * Math.PI;
+      handlePoints.push(new THREE.Vector3(
+        cx + aX * Math.cos(angle),
+        aY * Math.sin(angle),
+        0
+      ));
+    }
+    var handleCurve = new THREE.CatmullRomCurve3(handlePoints, false, "catmullrom", 0);
+    var handleGeom  = new THREE.TubeGeometry(handleCurve, 64, tubeR, 16, false);
     var handle = new THREE.Mesh(handleGeom, ceramicMat);
-    handle.position.x = handleCenterX;
-    handle.position.y = handleCenterY;
-    handle.scale.y = handleStretchY;
     handle.castShadow = true;
     handle.receiveShadow = true;
     mugGroup.add(handle);
@@ -1318,7 +1394,7 @@
 
   function animate3D() {
     requestAnimationFrame(animate3D);
-    if (isExportingGIF) return; // a exportação assume o controle da rotação nesse meio tempo
+    if (isExportingGIF) return;
     if (mugGroup) mugGroup.rotation.y = mugRotY;
     mugRenderer.render(mugScene, mugCamera);
   }
@@ -1354,34 +1430,60 @@
     span.textContent = busy ? label : "Exportar";
   }
 
-  function nextBrowserFrame() {
+  /* Retorna uma Promise que resolve no próximo rAF real */
+  function nextFrame() {
     return new Promise(function (resolve) { requestAnimationFrame(resolve); });
   }
 
-  /* Captura os GIF_FRAME_COUNT quadros de uma volta completa.
-     O pulo do gato aqui é o "await nextBrowserFrame()": sem isso, o
-     loop roda tudo de uma vez só (síncrono) e nada garante que o
-     navegador já tinha de fato composto/apresentado cada frame do
-     WebGL antes da gente capturar o canvas pra próxima imagem — o
-     resultado prático era um GIF com 36 cópias do mesmo instante. */
-  async function captureMugFrames(gif, frameCtx, w, h) {
-    var keepRotation = mugRotY;
+  /* Retorna uma Promise que resolve com um HTMLImageElement carregado
+     a partir de um dataURL — a forma mais confiável de passar frames
+     pro gif.js (canvas WebGL → dataURL → Image → gif.addFrame) */
+  function dataUrlToImage(dataUrl) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = reject;
+      img.src = dataUrl;
+    });
+  }
 
-    for (var i = 0; i < GIF_FRAME_COUNT; i++) {
+  /* Captura os GIF_FRAME_COUNT quadros de uma volta completa.
+     Fluxo por frame:
+       1. Seta o ângulo e chama renderer.render() (síncrono — grava na GPU)
+       2. Chama toDataURL() IMEDIATAMENTE (força flush da GPU, retorna pixels reais)
+       3. Converte pra Image (assíncrono mas rápido)
+       4. Adiciona ao gif com copy:true
+       5. Aguarda nextFrame() antes de partir pro próximo ângulo, pra dar
+          tempo ao browser respirar e evitar travar a aba durante a exportação */
+  function captureMugFrames(gif) {
+    var keepRotation = mugRotY;
+    var frames = [];
+    var i = 0;
+
+    function captureNext() {
+      if (i >= GIF_FRAME_COUNT) {
+        frames.forEach(function (img) {
+          gif.addFrame(img, { delay: GIF_FRAME_DELAY, copy: true });
+        });
+        mugRotY = keepRotation;
+        return Promise.resolve();
+      }
       var angle = (i / GIF_FRAME_COUNT) * Math.PI * 2;
       mugGroup.rotation.y = angle;
       mugGroup.updateMatrixWorld(true);
       mugRenderer.render(mugScene, mugCamera);
 
-      await nextBrowserFrame();
+      /* toDataURL logo após render() — antes de qualquer await */
+      var dataUrl = mugRenderer.domElement.toDataURL("image/png");
+      i++;
 
-      frameCtx.clearRect(0, 0, w, h);
-      frameCtx.drawImage(mugRenderer.domElement, 0, 0, w, h);
-      var imgData = frameCtx.getImageData(0, 0, w, h);
-      gif.addFrame(imgData, { delay: GIF_FRAME_DELAY });
+      return dataUrlToImage(dataUrl).then(function (img) {
+        frames.push(img);
+        return nextFrame();
+      }).then(captureNext);
     }
 
-    mugRotY = keepRotation;
+    return captureNext();
   }
 
   function exportMugGIF() {
@@ -1395,17 +1497,22 @@
     setExport3DBusy(true, "Gerando GIF…");
 
     getGifWorkerBlobUrl().then(function (workerUrl) {
-      var w = viewer3DContainer.clientWidth;
-      var h = viewer3DContainer.clientHeight;
+      /* Usar os pixels físicos do renderer (já inclui o devicePixelRatio).
+         toDataURL() retorna uma imagem com essas dimensões exatas — se usarmos
+         clientWidth/clientHeight (CSS pixels) o gif.js corta o canto superior
+         esquerdo por não entender a diferença de escala. */
+      var w = mugRenderer.domElement.width;
+      var h = mugRenderer.domElement.height;
 
-      var gif = new GIF({ workers: 2, quality: 8, workerScript: workerUrl, width: w, height: h });
+      var gif = new GIF({
+        workers: 2,
+        quality: 8,
+        workerScript: workerUrl,
+        width: w,
+        height: h
+      });
 
-      var frameCanvas = document.createElement("canvas");
-      frameCanvas.width = w;
-      frameCanvas.height = h;
-      var frameCtx = frameCanvas.getContext("2d");
-
-      return captureMugFrames(gif, frameCtx, w, h).then(function () {
+      return captureMugFrames(gif).then(function () {
         return new Promise(function (resolve) {
           gif.on("finished", function (blob) {
             downloadBlob(blob, "caneca-360.gif");
@@ -1416,7 +1523,7 @@
       });
     }).catch(function (err) {
       console.error("Erro ao exportar GIF:", err);
-      alert("Não foi possível exportar o GIF (verifique sua conexão com a internet).");
+      alert("Não foi possível exportar o GIF. Verifique sua conexão e tente novamente.");
     }).then(function () {
       isExportingGIF = false;
       setExport3DBusy(false);
