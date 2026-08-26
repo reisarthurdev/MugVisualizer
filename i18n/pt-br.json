@@ -1,0 +1,73 @@
+{
+  "meta.title": "BUG MUG",
+  "meta.title_home": "BUG MUG",
+  "meta.description": "Monte a arte da sua caneca e veja em 3D.",
+  "meta.description_home": "Canecas de sublimação feitas à mão. Monte sua arte e veja em 3D.",
+
+  "nav.theme_toggle_aria": "Alternar tema",
+  "nav.lang_toggle_aria": "Selecionar idioma",
+  "nav.lang_pt": "Português",
+  "nav.lang_en": "English",
+  "nav.home": "Início",
+  "nav.editor": "Editor",
+
+  "home.hero_alt": "Bug Mug",
+  "home.about_heading": "Sobre",
+  "home.about_body": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
+  "home.about_body_2": "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+  "home.cta": "Abrir editor",
+
+  "tool.move_title": "Mover — arrastar, redimensionar, girar (V)",
+  "tool.pencil_title": "Lápis (P)",
+  "tool.bucket_title": "Balde de tinta (B)",
+  "tool.eraser_title": "Borracha (E)",
+  "tool.brush_size_title": "Tamanho do pincel",
+  "tool.undo_title": "Desfazer (Ctrl+Z)",
+  "tool.redo_title": "Refazer (Ctrl+Y)",
+  "tool.clear_title": "Limpar tudo",
+
+  "export.button_title": "Exportar arte (Ctrl+S)",
+  "export.png": "PNG",
+  "export.jpg": "JPG",
+  "export.psd": "PSD (com camadas)",
+
+  "canvas.aria_label": "Área de arte da caneca",
+
+  "tabs.layers": "Camadas",
+  "tabs.samples": "Amostras",
+
+  "adjust.title": "Ajustes",
+  "adjust.opacity": "Opacidade",
+  "adjust.brightness": "Brilho",
+  "adjust.contrast": "Contraste",
+  "adjust.saturation": "Saturação",
+  "adjust.flip": "Inverter",
+  "adjust.duplicate": "Duplicar",
+  "adjust.delete": "Excluir",
+
+  "upload.label": "Upload de imagem",
+
+  "viewer.heading": "Pré-visualização 3D",
+  "viewer.aria_label": "Pré-visualização 3D da caneca",
+  "export3d.title": "Exportar visualização 3D",
+  "export3d.button": "Exportar",
+  "export3d.gif": "GIF (giro completo)",
+  "export3d.png": "PNG",
+  "export3d.jpg": "JPG",
+
+  "footer.instagram_aria": "Instagram",
+  "footer.linktree_aria": "Linktree",
+  "footer.copyright": "© 2026 — Feito com ⚽︎ no Brasil.",
+
+  "confirm.clear_all": "Limpar tudo (desenho e camadas)?",
+  "layer.name_prefix": "Camada",
+  "layer.bring_front": "Trazer para frente",
+  "layer.send_back": "Enviar para trás",
+  "layer.delete": "Excluir camada",
+  "layer.background": "Plano de fundo",
+  "layer.background_lock_title": "Fixa — não move, gira nem redimensiona",
+  "psd.export_error": "Não foi possível gerar o PSD. Veja o console para detalhes.",
+  "sample.add_aria": "Adicionar amostra",
+  "export3d.generating_gif": "Gerando GIF…",
+  "export3d.gif_error": "Não foi possível exportar o GIF. Verifique sua conexão e tente novamente."
+}

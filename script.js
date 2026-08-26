@@ -15,16 +15,13 @@
   var HANDLE_DRAW_R = 26;
   var ROTATE_GAP = 90;
 
-  /* ---------------------------------------------------------
-     Tema
-     --------------------------------------------------------- */
-  var themeToggle = document.getElementById("themeToggle");
-  themeToggle.addEventListener("click", function () {
-    var root = document.documentElement;
-    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    root.setAttribute("data-theme", next);
-    try { localStorage.setItem("bugmug-theme", next); } catch (e) {}
-  });
+  /* Atalho pra tradução — funciona mesmo se o i18n.js ainda não
+     tiver terminado de carregar (usa o texto em pt-BR como fallback). */
+  function t(key, fallback) {
+    return (window.I18N && window.I18N.t) ? window.I18N.t(key, fallback) : fallback;
+  }
+
+  /* Tema (sol/lua) fica em theme.js, compartilhado com a home. */
 
   /* ---------------------------------------------------------
      Abas
@@ -91,6 +88,117 @@
       saturation: layer.saturation,
       flipped: layer.flipped
     };
+  }
+
+  document.addEventListener("i18n:changed", function () {
+    refreshLayerList();
+  });
+
+  /* ---------------------------------------------------------
+     Persistência do desenho — guarda o estado (fundo pintado +
+     camadas) no localStorage pra sobreviver a navegar da home
+     pro editor e voltar (e a fechar/reabrir a aba). É debounced
+     e usa imagens reduzidas/JPEG pra não pesar demais.
+     --------------------------------------------------------- */
+  var EDITOR_STORAGE_KEY = "bugmug-editor-state-v1";
+
+  function serializeLayerForStorage(layer, maxW) {
+    var iw = layer.img.naturalWidth || layer.img.width || 1;
+    var ih = layer.img.naturalHeight || layer.img.height || 1;
+    var scale = Math.min(1, maxW / Math.max(iw, ih));
+    var w = Math.max(1, Math.round(iw * scale));
+    var h = Math.max(1, Math.round(ih * scale));
+    var tmp = document.createElement("canvas");
+    tmp.width = w;
+    tmp.height = h;
+    tmp.getContext("2d").drawImage(layer.img, 0, 0, w, h);
+    return {
+      id: layer.id,
+      x: layer.x,
+      y: layer.y,
+      scale: layer.scale,
+      rotation: layer.rotation,
+      opacity: layer.opacity,
+      brightness: layer.brightness,
+      contrast: layer.contrast,
+      saturation: layer.saturation,
+      flipped: layer.flipped,
+      imgDataUrl: tmp.toDataURL("image/jpeg", 0.88)
+    };
+  }
+
+  var editorSaveTimer = null;
+  function scheduleEditorStateSave() {
+    if (editorSaveTimer) clearTimeout(editorSaveTimer);
+    editorSaveTimer = setTimeout(saveEditorState, 900);
+  }
+  function saveEditorState() {
+    try {
+      var paintTmp = document.createElement("canvas");
+      paintTmp.width = CW;
+      paintTmp.height = CH;
+      paintTmp.getContext("2d").drawImage(paintCanvas, 0, 0);
+      var payload = {
+        paintData: paintTmp.toDataURL("image/jpeg", 0.92),
+        layers: layers.map(function (l) { return serializeLayerForStorage(l, 1600); }),
+        nextLayerId: nextLayerId,
+        savedAt: Date.now()
+      };
+      localStorage.setItem(EDITOR_STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) { /* quota cheia ou storage bloqueado — ignora silenciosamente */ }
+  }
+
+  /* Retorna true se achou algo salvo (e disparou o carregamento
+     assíncrono das imagens); false se não havia nada — nesse caso
+     quem chamou segue com a tela em branco normalmente. */
+  function restoreEditorState() {
+    var raw;
+    try { raw = localStorage.getItem(EDITOR_STORAGE_KEY); } catch (e) { return false; }
+    if (!raw) return false;
+    var state;
+    try { state = JSON.parse(raw); } catch (e) { return false; }
+    if (!state || !state.paintData) return false;
+
+    var paintImg = new Image();
+    paintImg.onload = function () {
+      paintCtx.clearRect(0, 0, CW, CH);
+      paintCtx.drawImage(paintImg, 0, 0, CW, CH);
+
+      var entries = state.layers || [];
+      var pending = entries.length;
+      var restored = [];
+
+      function finishRestore() {
+        layers = restored.filter(Boolean);
+        if (state.nextLayerId) nextLayerId = Math.max(nextLayerId, state.nextLayerId);
+        selectedId = null;
+        refreshAdjustPanel();
+        refreshLayerList();
+        render();
+      }
+
+      if (pending === 0) { finishRestore(); return; }
+      entries.forEach(function (entry, idx) {
+        var img = new Image();
+        img.onload = function () {
+          restored[idx] = {
+            id: entry.id, img: img, x: entry.x, y: entry.y, scale: entry.scale,
+            rotation: entry.rotation, opacity: entry.opacity, brightness: entry.brightness,
+            contrast: entry.contrast, saturation: entry.saturation, flipped: entry.flipped
+          };
+          pending--;
+          if (pending === 0) finishRestore();
+        };
+        img.onerror = function () {
+          pending--;
+          if (pending === 0) finishRestore();
+        };
+        img.src = entry.imgDataUrl;
+      });
+    };
+    paintImg.onerror = function () { /* dado corrompido — segue com tela em branco */ };
+    paintImg.src = state.paintData;
+    return true;
   }
 
   /* ---------------------------------------------------------
@@ -201,7 +309,7 @@
   document.getElementById("btnRedo").addEventListener("click", redo);
 
   document.getElementById("btnClear").addEventListener("click", function () {
-    if (!confirm("Limpar tudo (desenho e camadas)?")) return;
+    if (!confirm(t("confirm.clear_all", "Limpar tudo (desenho e camadas)?"))) return;
     saveState();
     paintCtx.clearRect(0, 0, CW, CH);
     paintCtx.fillStyle = "#ffffff";
@@ -356,6 +464,31 @@
     });
   }
 
+  /* Salva um snapshot leve (JPEG reduzido) da arte atual no
+     localStorage, pra caneca 3D da home usar o mesmo desenho.
+     Debounced pra não gerar toDataURL a cada traço do pincel. */
+  var designSaveTimer = null;
+  function scheduleDesignSave() {
+    if (designSaveTimer) clearTimeout(designSaveTimer);
+    designSaveTimer = setTimeout(saveDesignSnapshot, 700);
+  }
+  function saveDesignSnapshot() {
+    try {
+      var maxW = 900;
+      var scale = Math.min(1, maxW / CW);
+      var w = Math.round(CW * scale);
+      var h = Math.round(CH * scale);
+      var tmp = document.createElement("canvas");
+      tmp.width = w;
+      tmp.height = h;
+      tmp.getContext("2d").drawImage(canvas, 0, 0, w, h);
+      var dataUrl = tmp.toDataURL("image/jpeg", 0.85);
+      localStorage.setItem(window.BugMug3D.STORAGE_KEY, JSON.stringify({
+        dataUrl: dataUrl, w: CW, h: CH, savedAt: Date.now()
+      }));
+    } catch (e) { /* quota cheia ou storage bloqueado — ignora */ }
+  }
+
   function render() {
     ctx.clearRect(0, 0, CW, CH);
     ctx.drawImage(paintCanvas, 0, 0);
@@ -363,6 +496,8 @@
     var selected = getSelectedLayer();
     if (selected) drawGizmo(selected);
     scheduleMugUpdate();
+    scheduleDesignSave();
+    scheduleEditorStateSave();
   }
 
   /* ---------------------------------------------------------
@@ -668,13 +803,13 @@
 
       var name = document.createElement("span");
       name.className = "layer-name";
-      name.textContent = "Camada " + (i + 1);
+      name.textContent = t("layer.name_prefix", "Camada") + " " + (i + 1);
 
       var actions = document.createElement("div");
       actions.className = "layer-actions";
-      var upBtn = makeIconButton("\u25B2", "Trazer para frente");
-      var downBtn = makeIconButton("\u25BC", "Enviar para trás");
-      var delBtn = makeTrashButton("Excluir camada");
+      var upBtn = makeIconButton("\u25B2", t("layer.bring_front", "Trazer para frente"));
+      var downBtn = makeIconButton("\u25BC", t("layer.send_back", "Enviar para trás"));
+      var delBtn = makeTrashButton(t("layer.delete", "Excluir camada"));
       upBtn.disabled = (i === layers.length - 1);
       downBtn.disabled = (i === 0);
 
@@ -711,18 +846,14 @@
        ela existe (igual o "Background" do Photoshop). */
     var bgLi = document.createElement("li");
     bgLi.className = "layer-row layer-row-bg" + (selectedId === null ? " is-selected" : "");
+    bgLi.title = t("layer.background_lock_title", "Fixa — não move, gira nem redimensiona");
     var bgThumb = document.createElement("span");
     bgThumb.className = "layer-thumb layer-thumb-bg";
     var bgName = document.createElement("span");
     bgName.className = "layer-name";
-    bgName.textContent = "Plano de fundo";
-    var bgLock = document.createElement("span");
-    bgLock.className = "layer-lock";
-    bgLock.title = "Fixa — não move, gira nem redimensiona";
-    bgLock.innerHTML = "&#128274;";
+    bgName.textContent = t("layer.background", "Plano de fundo");
     bgLi.appendChild(bgThumb);
     bgLi.appendChild(bgName);
-    bgLi.appendChild(bgLock);
     bgLi.addEventListener("click", function () {
       selectedId = null;
       refreshLayerList();
@@ -826,7 +957,7 @@
         downloadBlob(blob, "arte-caneca.psd");
       } catch (err) {
         console.error("Erro ao gerar PSD:", err);
-        alert("Não foi possível gerar o PSD. Veja o console para detalhes.");
+        alert(t("psd.export_error", "Não foi possível gerar o PSD. Veja o console para detalhes."));
       }
     });
   }
@@ -874,7 +1005,7 @@
   function collectPSDLayers() {
     var psdLayers = [];
     var bg = paintCtx.getImageData(0, 0, CW, CH).data;
-    psdLayers.push({ name: "Plano de fundo", rgba: bg, opacity255: 255 });
+    psdLayers.push({ name: t("layer.background", "Plano de fundo"), rgba: bg, opacity255: 255 });
 
     var off = document.createElement("canvas");
     off.width = CW;
@@ -895,7 +1026,7 @@
       offCtx.restore();
       var data = offCtx.getImageData(0, 0, CW, CH).data;
       psdLayers.push({
-        name: "Camada " + (i + 1),
+        name: t("layer.name_prefix", "Camada") + " " + (i + 1),
         rgba: data,
         opacity255: Math.round(layer.opacity / 100 * 255)
       });
@@ -1070,7 +1201,7 @@
         files.forEach(function (name) {
           var btn = document.createElement("button");
           btn.type = "button";
-          btn.setAttribute("aria-label", "Adicionar amostra " + name);
+          btn.setAttribute("aria-label", t("sample.add_aria", "Adicionar amostra") + " " + name);
           var img = document.createElement("img");
           img.src = "assets/samples/" + name;
           img.loading = "lazy";
@@ -1184,7 +1315,9 @@
 
   function init3D() {
     mugScene = new THREE.Scene();
-    mugScene.background = new THREE.Color(0x141a20);
+    /* fundo transparente — deixa o CSS de .viewer aparecer atrás,
+       então acompanha o tema (claro/escuro) igual ao resto da página */
+    mugScene.background = null;
 
     var w = viewer3DContainer.clientWidth || 560;
     var h = viewer3DContainer.clientHeight || 420;
@@ -1193,7 +1326,7 @@
     mugCamera.position.set(0, 0.05, 3.1);
     mugCamera.lookAt(0, 0, 0);
 
-    mugRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    mugRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     mugRenderer.setSize(w, h);
     mugRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     mugRenderer.shadowMap.enabled = true;
@@ -1284,111 +1417,16 @@
   }
 
   function buildMug() {
-    /* --- Proporções ---
-       Altura reduzida (a versão anterior ficava alta/estreita
-       demais). O raio é calculado a partir do ângulo que a arte
-       realmente cobre, não da volta inteira — é isso que evita a
-       distorção e, de quebra, deixa a caneca mais "gorda" e
-       realista, igual à referência. */
-    var bodyHeight = 1.0;
-    var GAP_DEG = 65;                 // faixa em branco, atrás da alça
-    var ART_DEG = 360 - GAP_DEG;       // faixa onde a arte é desenhada
-
-    var artThetaLength = ART_DEG * Math.PI / 180;
-    var gapThetaLength = GAP_DEG * Math.PI / 180;
-
-    var bodyRadius = bodyHeight * (CW / CH) / artThetaLength;
-
-    /* No CylinderGeometry do three.js, theta = 0 fica no eixo +Z;
-       a alça (definida mais abaixo) é colocada no eixo +X, que
-       corresponde a theta = 90°. É ali, centralizada na alça, que
-       fica o vão sem arte. */
-    var handleTheta = Math.PI / 2;
-    var gapThetaStart = handleTheta - gapThetaLength / 2;
-    var artThetaStart = gapThetaStart + gapThetaLength;
-
-    mugGroup = new THREE.Group();
-
-    mugTexture = new THREE.CanvasTexture(canvas);
+    var built = window.BugMug3D.buildMug({
+      THREE: THREE,
+      bodyHeight: 1.0,
+      artAspect: CW / CH,
+      gapDeg: 65,
+      texture: (mugTexture = new THREE.CanvasTexture(canvas))
+    });
     mugTexture.wrapS = THREE.ClampToEdgeWrapping;
     mugTexture.minFilter = THREE.LinearFilter;
-
-    /* corpo: arte (cobre ART_DEG) */
-    var artGeom = new THREE.CylinderGeometry(
-      bodyRadius, bodyRadius, bodyHeight, 80, 1, true, artThetaStart, artThetaLength
-    );
-    var artMat = new THREE.MeshStandardMaterial({ map: mugTexture, roughness: 0.35, metalness: 0.03 });
-    var artBody = new THREE.Mesh(artGeom, artMat);
-    artBody.castShadow = true;
-    artBody.receiveShadow = true;
-    mugGroup.add(artBody);
-
-    var ceramicMat = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.3, metalness: 0.02 });
-
-    /* corpo: faixa em branco atrás da alça (sem textura) */
-    var gapGeom = new THREE.CylinderGeometry(
-      bodyRadius, bodyRadius, bodyHeight, 24, 1, true, gapThetaStart, gapThetaLength
-    );
-    var gapBody = new THREE.Mesh(gapGeom, ceramicMat);
-    gapBody.castShadow = true;
-    gapBody.receiveShadow = true;
-    mugGroup.add(gapBody);
-
-    /* fundo */
-    var bottomGeom = new THREE.CircleGeometry(bodyRadius, 80);
-    var bottom = new THREE.Mesh(bottomGeom, ceramicMat);
-    bottom.rotation.x = -Math.PI / 2;
-    bottom.position.y = -bodyHeight / 2;
-    bottom.receiveShadow = true;
-    mugGroup.add(bottom);
-
-    /* interior da boca — sem rebordo saliente, só o disco escuro
-       um pouco recuado, pra dar a sensação de profundidade da boca
-       sem criar um "planalto" saindo do corpo */
-    var innerGeom = new THREE.CircleGeometry(bodyRadius * 0.97, 80);
-    var innerMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.7 });
-    var inner = new THREE.Mesh(innerGeom, innerMat);
-    inner.rotation.x = -Math.PI / 2;
-    inner.position.y = bodyHeight / 2 - 0.012;
-    mugGroup.add(inner);
-
-    /* ----- Alça — semi-elipse analítica amostrada -------------------------
-       Em vez de subclassear THREE.Curve (problemático no r128 que usa ES6
-       classes), amostramos a semi-elipse diretamente em N pontos e passamos
-       ao CatmullRomCurve3. Com pontos suficientemente próximos, a tangente
-       nas extremidades fica quasi-horizontal automaticamente, o que faz a
-       alça sair e entrar suavemente na superfície da caneca.
-
-           x(t) = cx + aX * cos(PI/2 - t*PI)   → vai de cx a cx+aX e volta
-           y(t) = aY * sin(PI/2 - t*PI)          → vai de +aY a 0 a -aY
-
-       aY : meia-altura da alça  (raio vertical da elipse)
-       aX : alcance horizontal   (raio horizontal — levemente menor que aY
-                                  pra ficar oval como na referência)
-    --------------------------------------------------------------------- */
-    var aY    = bodyHeight * 0.34;   /* meia-altura: total ~68% do corpo */
-    var aX    = aY * 0.95;           /* quase circular, levemente oval  */
-    var cx    = bodyRadius;
-    var tubeR = bodyRadius * 0.14;   /* tubo mais grosso como na referência */
-
-    var handlePoints = [];
-    var N = 60;
-    for (var k = 0; k <= N; k++) {
-      var t     = k / N;
-      var angle = Math.PI / 2 - t * Math.PI;
-      handlePoints.push(new THREE.Vector3(
-        cx + aX * Math.cos(angle),
-        aY * Math.sin(angle),
-        0
-      ));
-    }
-    var handleCurve = new THREE.CatmullRomCurve3(handlePoints, false, "catmullrom", 0);
-    var handleGeom  = new THREE.TubeGeometry(handleCurve, 64, tubeR, 16, false);
-    var handle = new THREE.Mesh(handleGeom, ceramicMat);
-    handle.castShadow = true;
-    handle.receiveShadow = true;
-    mugGroup.add(handle);
-
+    mugGroup = built.group;
     mugScene.add(mugGroup);
   }
 
@@ -1427,7 +1465,7 @@
     var btn = document.getElementById("btn3DExport");
     btn.disabled = busy;
     var span = btn.querySelector("span");
-    span.textContent = busy ? label : "Exportar";
+    span.textContent = busy ? label : t("export3d.button", "Exportar");
   }
 
   /* Retorna uma Promise que resolve no próximo rAF real */
@@ -1494,7 +1532,7 @@
     if (isExportingGIF) return;
 
     isExportingGIF = true;
-    setExport3DBusy(true, "Gerando GIF…");
+    setExport3DBusy(true, t("export3d.generating_gif", "Gerando GIF…"));
 
     getGifWorkerBlobUrl().then(function (workerUrl) {
       /* Usar os pixels físicos do renderer (já inclui o devicePixelRatio).
@@ -1523,7 +1561,7 @@
       });
     }).catch(function (err) {
       console.error("Erro ao exportar GIF:", err);
-      alert("Não foi possível exportar o GIF. Verifique sua conexão e tente novamente.");
+      alert(t("export3d.gif_error", "Não foi possível exportar o GIF. Verifique sua conexão e tente novamente."));
     }).then(function () {
       isExportingGIF = false;
       setExport3DBusy(false);
@@ -1545,10 +1583,25 @@
   /* ---------------------------------------------------------
      Inicialização
      --------------------------------------------------------- */
-  render();
+  var isRestoringEditorState = restoreEditorState();
+  if (!isRestoringEditorState) render();
   loadSamples();
   init3D();
   updateUndoRedoButtons();
   refreshLayerList();
+
+  /* Se o usuário sai da página (troca pra home, fecha a aba) antes
+     do debounce dos saves disparar sozinho, o snapshot da caneca da
+     home ficava desatualizado (e ela aparecia vermelha, como se
+     nada tivesse sido desenhado ainda). Aqui força salvar na hora,
+     sem esperar o timer, assim que a aba fica oculta/é fechada. */
+  function flushPendingSaves() {
+    if (designSaveTimer) { clearTimeout(designSaveTimer); designSaveTimer = null; saveDesignSnapshot(); }
+    if (editorSaveTimer) { clearTimeout(editorSaveTimer); editorSaveTimer = null; saveEditorState(); }
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") flushPendingSaves();
+  });
+  window.addEventListener("pagehide", flushPendingSaves);
 
 })();

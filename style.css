@@ -3,12 +3,14 @@
    ========================================================= */
 
 :root {
-  --nav-h: 64px;
+  --nav-h: 76px;
   --toolbar-h: 80px;
   --radius: 14px;
   --radius-sm: 8px;
   --accent: #e1131f;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Velocidade única pra qualquer mudança de cor no tema — tudo troca junto */
+  --theme-speed: 260ms;
 }
 
 :root[data-theme="light"] {
@@ -36,6 +38,17 @@
 * { box-sizing: border-box; }
 
 html, body { margin: 0; padding: 0; }
+
+/* Literalmente todo elemento troca de cor com o tema no mesmo
+   tempo e na mesma velocidade (--theme-speed). Elementos com
+   comportamento de hover/drag próprio (mais abaixo) têm seletores
+   mais específicos que somam uma transição rápida só pra
+   transform, então continuam com o hover rápido além disso. */
+*, *::before, *::after {
+  transition-property: background-color, color, border-color, box-shadow, fill, stroke;
+  transition-duration: var(--theme-speed);
+  transition-timing-function: ease;
+}
 
 body {
   background: var(--bg);
@@ -72,6 +85,11 @@ h2 {
   border-bottom: 1px solid var(--border);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
+  transform: translateY(0);
+  transition: transform .28s ease, background-color var(--theme-speed) ease, border-color var(--theme-speed) ease;
+}
+.navbar.is-hidden {
+  transform: translateY(-100%);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -89,16 +107,46 @@ h2 {
 }
 
 .brand {
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: -.01em;
+  display: flex;
+  align-items: center;
+  line-height: 0;
 }
-.brand-bug { color: var(--text); }
-.brand-mug { color: var(--accent); }
+.brand-logo {
+  height: 46px;
+  width: auto;
+  display: block;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+}
+.nav-links a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 8px 2px;
+  border-bottom: 2px solid transparent;
+}
+.nav-links a:hover { color: var(--text); }
+.nav-links a.is-active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 
 .theme-toggle {
-  width: 38px;
-  height: 38px;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
   display: grid;
   place-items: center;
   background: var(--surface);
@@ -106,10 +154,67 @@ h2 {
   border-radius: 50%;
   cursor: pointer;
 }
-.theme-toggle .icon { width: 18px; height: 18px; }
-.theme-toggle .icon-moon { display: none; }
-:root[data-theme="dark"] .theme-toggle .icon-sun { display: none; }
-:root[data-theme="dark"] .theme-toggle .icon-moon { display: block; }
+.theme-toggle .icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 21px;
+  height: 21px;
+  color: var(--text);
+  transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  opacity: 1;
+  transition: transform var(--theme-speed) ease, opacity var(--theme-speed) ease, color var(--theme-speed) ease;
+}
+.theme-toggle .icon-moon {
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(-90deg) scale(.4);
+}
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(90deg) scale(.4);
+}
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  color: #ffffff; /* nunca some no fundo escuro da navbar */
+}
+
+/* ---------- Seletor de idioma ---------- */
+
+.lang-switcher { position: relative; }
+
+.lang-toggle {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text);
+  cursor: pointer;
+}
+.lang-toggle svg { width: 21px; height: 21px; }
+.lang-toggle:hover { background: var(--surface-2); }
+
+.lang-dropdown {
+  min-width: 160px;
+  font-size: .95rem;
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-8px) scale(.96);
+  transition: opacity .18s ease, transform .18s ease;
+  pointer-events: none;
+}
+.lang-dropdown.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.lang-dropdown button.is-active {
+  color: var(--accent);
+  font-weight: 700;
+}
 
 /* ---------- Main layout ---------- */
 
@@ -157,7 +262,6 @@ main {
   cursor: pointer;
   color: var(--text);
   flex: none;
-  transition: all .1s ease;
 }
 .tool-btn:hover {
   background: var(--border);
@@ -188,7 +292,6 @@ main {
   border-radius: var(--radius-sm);
   border: 2px solid var(--border);
   background: #000000;
-  transition: border-color .1s ease;
 }
 .color-picker-label:hover .color-swatch {
   border-color: var(--accent);
@@ -228,7 +331,6 @@ main {
   box-shadow: 0 10px 30px var(--shadow);
   border: 1px solid var(--border);
   aspect-ratio: 20 / 9;
-  transition: border-color .15s ease;
 }
 .canvas-container.is-dragover {
   border-color: var(--accent);
@@ -243,19 +345,16 @@ main {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  border: 3px dashed var(--accent);
+  /* sem camada de cor nem borda tracejada sobre o canvas — o
+     brilho em .canvas-container.is-dragover já indica o drop */
+  background: none;
+  border: none;
   border-radius: var(--radius);
   pointer-events: none;
   color: var(--accent);
   font-size: .95rem;
   font-weight: 600;
   z-index: 20;
-}
-/* fallback pra browsers sem color-mix */
-@supports not (background: color-mix(in srgb, red 50%, blue)) {
-  .canvas-container.is-dragover { border-color: var(--accent); }
-  .canvas-drop-overlay { background: rgba(225, 19, 31, 0.10); border-color: var(--accent); }
 }
 
 #designCanvas {
@@ -347,17 +446,17 @@ main {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--accent);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   padding: 7px 10px;
   font-size: .8rem;
   font-weight: 600;
-  color: #f1efe9;
+  color: #ffffff;
   cursor: pointer;
 }
 .export-3d-btn:hover {
-  background: var(--surface-2);
+  filter: brightness(1.08);
 }
 .export-3d-btn:disabled {
   opacity: .6;
@@ -394,7 +493,6 @@ main {
   font-size: .85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all .1s ease;
 }
 .tab-btn:hover {
   color: var(--text);
@@ -430,7 +528,6 @@ main {
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all .1s ease;
 }
 .layer-row:hover {
   background: var(--surface-2);
@@ -472,7 +569,6 @@ main {
   cursor: pointer;
   font-size: .75rem;
   color: var(--muted);
-  transition: all .1s ease;
 }
 .layer-actions button svg {
   width: 13px;
@@ -498,12 +594,6 @@ main {
   background: #ffffff;
   border: 1px solid var(--border);
 }
-.layer-lock {
-  flex: none;
-  font-size: .8rem;
-  opacity: .55;
-}
-
 /* ---------- Ajustes ---------- */
 
 .adjust-block {
@@ -553,7 +643,6 @@ main {
   font-size: .75rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all .1s ease;
 }
 .btn:hover {
   background: var(--border);
@@ -580,7 +669,7 @@ main {
   overflow: hidden;
   cursor: pointer;
   aspect-ratio: auto;
-  transition: all .1s ease;
+  transition: transform .12s ease, border-color var(--theme-speed) ease, background-color var(--theme-speed) ease;
 }
 .sample-gallery button:hover,
 .sample-gallery button:focus-visible {
@@ -609,7 +698,6 @@ main {
   cursor: pointer;
   color: var(--muted);
   font-size: .8rem;
-  transition: all .1s ease;
 }
 .dropzone:hover,
 .dropzone:focus-visible,
@@ -626,12 +714,16 @@ main {
   padding: 40px 20px 56px;
   border-radius: var(--radius);
   text-align: center;
-  background: radial-gradient(120% 140% at 50% -10%, #28333a 0%, #11151a 65%);
-  color: #f1efe9;
+  /* cor sólida (não gradiente) — assim ela também transiciona
+     junto com o resto da página ao trocar de tema, e o WebGL
+     (fundo transparente) deixa ela aparecer por trás da caneca */
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
 }
 
 .viewer h2 {
-  color: rgba(241, 239, 233, 0.6);
+  color: var(--muted);
   margin-bottom: 28px;
 }
 
@@ -652,6 +744,59 @@ main {
   cursor: grabbing;
 }
 
+/* ---------- Footer ---------- */
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding: 32px 40px;
+  margin-top: 40px;
+}
+
+.footer-inner {
+  max-width: 1600px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.footer-social {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.social-link {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.social-link svg { width: 21px; height: 21px; }
+.social-link:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.footer-copy {
+  margin: 0;
+  font-size: .95rem;
+  color: var(--muted);
+}
+
+@media (max-width: 480px) {
+  .footer-inner { justify-content: center; text-align: center; }
+  .site-footer { padding: 26px 22px; }
+}
+
 /* ---------- Accessibility ---------- */
 
 :focus-visible {
@@ -661,4 +806,168 @@ main {
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Página inicial ---------- */
+
+.hero {
+  position: relative;
+  min-height: calc(100vh - var(--nav-h));
+  min-height: calc(100dvh - var(--nav-h)); /* evita pulo de layout no mobile quando a barra do navegador esconde/mostra */
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.hero-bg-columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 14px;
+  padding: 0 14px;
+  z-index: 1;
+}
+.bg-column {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  height: 100%;
+}
+.bg-column-track {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+.bg-column img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+  opacity: .55;
+  display: block;
+}
+.bg-column.scroll-up .bg-column-track {
+  animation: bugmugScrollUp 95s linear infinite;
+}
+.bg-column.scroll-down .bg-column-track {
+  animation: bugmugScrollDown 82s linear infinite;
+}
+@keyframes bugmugScrollUp {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-50%); }
+}
+@keyframes bugmugScrollDown {
+  from { transform: translateY(-50%); }
+  to   { transform: translateY(0); }
+}
+
+.hero-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+/* Duas camadas de fade prontas (uma por tema) que fazem cross-fade
+   por opacidade — troca de gradiente puro (background-image) não
+   anima suavemente no CSS, então isso evita o "flash" de cor errada
+   atrás da logo no meio da troca de tema. */
+.hero-fade::before,
+.hero-fade::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--theme-speed) ease;
+}
+.hero-fade::before {
+  background:
+    radial-gradient(38% 42% at 50% 50%, #eef1ef 0%, rgba(238, 241, 239, 0.7) 45%, transparent 72%),
+    linear-gradient(to bottom, #eef1ef 0%, transparent 16%, transparent 84%, #eef1ef 100%),
+    linear-gradient(to right, #eef1ef 0%, transparent 12%, transparent 88%, #eef1ef 100%);
+  opacity: 1;
+}
+.hero-fade::after {
+  background:
+    radial-gradient(38% 42% at 50% 50%, #12161a 0%, rgba(18, 22, 26, 0.7) 45%, transparent 72%),
+    linear-gradient(to bottom, #12161a 0%, transparent 16%, transparent 84%, #12161a 100%),
+    linear-gradient(to right, #12161a 0%, transparent 12%, transparent 88%, #12161a 100%);
+  opacity: 0;
+}
+:root[data-theme="dark"] .hero-fade::before { opacity: 0; }
+:root[data-theme="dark"] .hero-fade::after { opacity: 1; }
+
+.hero-logo {
+  position: relative;
+  z-index: 3;
+  width: min(46vw, 380px);
+  height: auto;
+  filter: drop-shadow(0 20px 40px var(--shadow));
+}
+
+.mug-strip {
+  padding: 70px 20px 90px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.mug-strip-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 56px;
+  flex-wrap: wrap;
+}
+.mug-3d-box {
+  flex: 1 1 380px;
+  aspect-ratio: 4 / 3;
+  max-width: 580px;
+  min-width: 300px;
+  overflow: hidden;
+}
+.mug-3d-box canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.mug-3d-box canvas:active {
+  cursor: grabbing;
+}
+.mug-strip-text {
+  flex: 1 1 360px;
+  min-width: 280px;
+}
+.mug-strip-text h2 {
+  margin: 0 0 16px;
+  font-size: 1.8rem;
+  color: var(--text);
+}
+.mug-strip-text p {
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0 0 14px;
+}
+.btn-cta {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 12px 22px;
+  background: var(--accent);
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+}
+.btn-cta:hover { filter: brightness(1.08); }
+
+@media (max-width: 720px) {
+  .hero-logo { width: 62vw; }
+  .mug-strip-inner { flex-direction: column; text-align: center; }
+  .nav-links { gap: 14px; }
+}
+@media (max-width: 480px) {
+  .nav-links a { font-size: .8rem; }
 }

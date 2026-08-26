@@ -1,0 +1,73 @@
+{
+  "meta.title": "BUG MUG",
+  "meta.title_home": "BUG MUG",
+  "meta.description": "Design your mug art and preview it in 3D.",
+  "meta.description_home": "Handmade sublimation mugs. Design your art and preview it in 3D.",
+
+  "nav.theme_toggle_aria": "Toggle theme",
+  "nav.lang_toggle_aria": "Select language",
+  "nav.lang_pt": "Português",
+  "nav.lang_en": "English",
+  "nav.home": "Home",
+  "nav.editor": "Editor",
+
+  "home.hero_alt": "Bug Mug",
+  "home.about_heading": "About",
+  "home.about_body": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.",
+  "home.about_body_2": "Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+  "home.cta": "Open the editor",
+
+  "tool.move_title": "Move — drag, resize, rotate (V)",
+  "tool.pencil_title": "Pencil (P)",
+  "tool.bucket_title": "Paint bucket (B)",
+  "tool.eraser_title": "Eraser (E)",
+  "tool.brush_size_title": "Brush size",
+  "tool.undo_title": "Undo (Ctrl+Z)",
+  "tool.redo_title": "Redo (Ctrl+Y)",
+  "tool.clear_title": "Clear all",
+
+  "export.button_title": "Export artwork (Ctrl+S)",
+  "export.png": "PNG",
+  "export.jpg": "JPG",
+  "export.psd": "PSD (with layers)",
+
+  "canvas.aria_label": "Mug artwork area",
+
+  "tabs.layers": "Layers",
+  "tabs.samples": "Samples",
+
+  "adjust.title": "Adjustments",
+  "adjust.opacity": "Opacity",
+  "adjust.brightness": "Brightness",
+  "adjust.contrast": "Contrast",
+  "adjust.saturation": "Saturation",
+  "adjust.flip": "Flip",
+  "adjust.duplicate": "Duplicate",
+  "adjust.delete": "Delete",
+
+  "upload.label": "Upload image",
+
+  "viewer.heading": "3D Preview",
+  "viewer.aria_label": "3D mug preview",
+  "export3d.title": "Export 3D preview",
+  "export3d.button": "Export",
+  "export3d.gif": "GIF (full spin)",
+  "export3d.png": "PNG",
+  "export3d.jpg": "JPG",
+
+  "footer.instagram_aria": "Instagram",
+  "footer.linktree_aria": "Linktree",
+  "footer.copyright": "© 2026 — Made with ⚽︎ in Brazil.",
+
+  "confirm.clear_all": "Clear everything (drawing and layers)?",
+  "layer.name_prefix": "Layer",
+  "layer.bring_front": "Bring to front",
+  "layer.send_back": "Send to back",
+  "layer.delete": "Delete layer",
+  "layer.background": "Background",
+  "layer.background_lock_title": "Locked — doesn't move, rotate or resize",
+  "psd.export_error": "Couldn't generate the PSD. Check the console for details.",
+  "sample.add_aria": "Add sample",
+  "export3d.generating_gif": "Generating GIF…",
+  "export3d.gif_error": "Couldn't export the GIF. Check your connection and try again."
+}
