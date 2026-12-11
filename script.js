@@ -410,21 +410,10 @@
     var g = getLayerGeometry(layer);
     ctx.save();
 
-    /* Borda tracejada */
-    ctx.strokeStyle = ACCENT;
-    ctx.lineWidth = 4;
-    ctx.setLineDash([16, 12]);
-    ctx.beginPath();
-    ctx.moveTo(g.tl.x, g.tl.y);
-    ctx.lineTo(g.tr.x, g.tr.y);
-    ctx.lineTo(g.br.x, g.br.y);
-    ctx.lineTo(g.bl.x, g.bl.y);
-    ctx.closePath();
-    ctx.stroke();
-    ctx.setLineDash([]);
-
     /* Linha até a alça de rotação */
     var topMid = { x: (g.tl.x + g.tr.x) / 2, y: (g.tl.y + g.tr.y) / 2 };
+    ctx.strokeStyle = ACCENT;
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(topMid.x, topMid.y);
     ctx.lineTo(g.rotateHandle.x, g.rotateHandle.y);

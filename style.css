@@ -332,11 +332,6 @@ main {
   border: 1px solid var(--border);
   aspect-ratio: 20 / 9;
 }
-.canvas-container.is-dragover {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-
 .canvas-drop-overlay {
   position: absolute;
   inset: 0;
